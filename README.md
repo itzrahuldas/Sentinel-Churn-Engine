@@ -3,9 +3,10 @@
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.28%2B-red)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Status](https://img.shields.io/badge/Status-Production%20Ready-brightgreen)
 
-Sentinel is a production-grade machine learning system designed to predict customer churn in real-time. It features an automated ETL pipeline, robust feature engineering, XGBoost training, and an interactive Streamlit dashboard for executive insights and individual customer risk scoring.
+Sentinel is a machine learning system designed to predict customer churn in real-time. It features an automated ETL pipeline, robust feature engineering, XGBoost training, and an interactive Streamlit dashboard for executive insights and individual customer risk scoring.
+
+**Status:** the model is being rebuilt on real data. Until then the setup steps below do not run: the install step fails, and the training script and model files are not in this repository.
 
 ## 🏗️ Architecture
 
@@ -44,8 +45,8 @@ graph TD
 
 1. **Clone the Repository**
    ```bash
-   git clone https://github.com/yourusername/sentinel-churn-engine.git
-   cd sentinel-churn-engine
+   git clone https://github.com/itzrahuldas/Sentinel-Churn-Engine.git
+   cd Sentinel-Churn-Engine
    ```
 
 2. **Install Dependencies**
@@ -75,16 +76,6 @@ To run the application in a container:
 docker build -t sentinel-engine .
 docker run -p 8501:8501 sentinel-engine
 ```
-
-## 📊 Model Performance
-
-| Metric | Score | Description |
-| :--- | :--- | :--- |
-| **Accuracy** | ~85% | Overall correct predictions |
-| **Recall** | ~78% | Ability to capture actual churners |
-| **AUC-ROC** | ~0.88 | Discriminative power of the model |
-
-*Note: Results may vary based on the specific random seed used during data generation.*
 
 ## 📂 Project Structure
 
