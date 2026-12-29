@@ -44,8 +44,8 @@ graph TD
 
 1. **Clone the Repository**
    ```bash
-   git clone https://github.com/yourusername/sentinel-churn-engine.git
-   cd sentinel-churn-engine
+   git clone https://github.com/itzrahuldas/Sentinel-Churn-Engine.git
+   cd Sentinel-Churn-Engine
    ```
 
 2. **Install Dependencies**
