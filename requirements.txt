@@ -1,0 +1,7 @@
+polars==2.2.0
+xgboost==3.2.0
+scikit-learn==1.9.1
+pandas==3.1.2
+pyarrow==26.0.1
+py7zr==1.1.5
+streamlit==1.69.0

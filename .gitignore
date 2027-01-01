@@ -1,45 +1,9 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
+# The KKBox data may not be passed on, and neither may anything that holds single members
+/data/
+/models/
 
-# Virtual Environment
 .venv/
-venv/
-ENV/
-
-# Distribution / Packaging
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IDEs
-.vscode/
-.idea/
-
-# Machine Learning / Data
-data/
-models/
-*.model
-*.h5
-*.pkl
-mlruns/
-
-# Agent Internal
-.gemini/
-.antigravity/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
