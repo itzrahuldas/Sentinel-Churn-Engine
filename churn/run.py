@@ -62,6 +62,24 @@ def evaluate(models: dict, tables: dict[str, pl.DataFrame], money: Money) -> dic
     return results
 
 
+def explain_example(model, table: pl.DataFrame) -> dict:
+    """The reasons for one invented member, because the data of real ones may not be shown."""
+    member = {
+        "days_until_end": 10, "days_since_last_payment": 20, "days_since_first_payment": 200, "plan_days": 30, "list_price": 149,
+        "paid_price": 149, "discount": 0, "auto_renew": 0, "cancelled": 0, "payment_method": 38, "payments": 6, "cancellations": 0,
+        "total_paid": 894, "auto_renew_share": 0.0, "payment_methods": 1, "late_renewals": 2, "longest_break": 5,
+    }  # fmt: skip
+    row = pl.DataFrame([member]).select(feature_names(table))
+    values, start = model.reasons(row)
+    reasons = dict(zip(row.columns, values[0].tolist(), strict=True))
+    return {
+        "member": member,
+        "risk": float(model.risk(row)[0]),
+        "start": float(start[0]),
+        "reasons": dict(sorted(reasons.items(), key=lambda item: -abs(item[1]))),
+    }
+
+
 def importance(model, table: pl.DataFrame) -> dict[str, float]:
     values, _ = model.reasons(table)
     sizes = dict(zip(feature_names(table), np.abs(values).mean(axis=0).tolist(), strict=True))
@@ -88,7 +106,18 @@ def markdown(report: dict) -> str:
                 f"| {row['offers_per_1000']:.0f} | {row['gain_per_1000']:,.0f} NTD |"
             )
         low, high = report["auc_lead"][month]
-        lines += ["", f"AUC lead of XGBoost over logistic regression: {low:+.3f} to {high:+.3f} (95 % interval)", ""]
+        lines += ["", f"AUC lead of XGBoost over logistic regression: {low:+.3f} to {high:+.3f} (95 % interval)"]
+        best, rule = report["models"]["XGBoost"][month], report["models"]["Simple rule"][month]
+        lines.append(f"XGBoost expected {best['expected_churn']:.1%} to leave, {facts['churn']:.1%} did.")
+        lines.append(
+            f"With the best cut-off for this month, known only afterwards: XGBoost {best['gain_with_hindsight_per_1000']:,.0f} NTD, "
+            f"simple rule {rule['gain_with_hindsight_per_1000']:,.0f} NTD"
+        )
+        lines.append("")
+    example = report["example"]
+    lines += [f"An invented member: risk {example['risk']:.0%}. The five strongest reasons (SHAP, change of the log-odds):", ""]
+    lines += [f"- {name} = {example['member'][name]}: {value:+.2f}" for name, value in list(example["reasons"].items())[:5]]
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -111,6 +140,7 @@ def run(folder: Path, money: Money) -> tuple[dict, dict, dict[str, pl.DataFrame]
         "auc_lead": lead,
         "gain_if_offers_work_for": other_money,
         "importance": importance(models["XGBoost"], tables[TEST[0]]),
+        "example": explain_example(models["XGBoost"], tables[TEST[0]]),
     }
     return report, models, tables
 

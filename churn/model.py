@@ -143,6 +143,8 @@ def score(churn: np.ndarray, risk: np.ndarray, cut_off: float, money: Money) -> 
         "recall": hits / int(churn.sum()) if churn.any() else None,
         "offers_per_1000": 1000 * float(chosen.mean()),
         "gain_per_1000": 1000 * money.gain(churn, chosen) / len(churn),
+        "gain_with_hindsight_per_1000": 1000 * money.gain(churn, risk >= best_cut_off(churn, risk, money)) / len(churn),
+        "expected_churn": float(risk.mean()),
     }
 
 
