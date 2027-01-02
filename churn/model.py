@@ -122,11 +122,14 @@ class Money:
 
 
 def best_cut_off(churn: np.ndarray, risk: np.ndarray, money: Money) -> float:
-    """The lowest risk that still gets an offer. Infinity means that no offer pays off."""
+    """The lowest risk that still gets an offer. Infinity means that no offer pays off.
+
+    Who has no risk at all never gets one, however many members leave.
+    """
     order = np.argsort(-risk, kind="stable")
     gains = np.cumsum(np.where(churn[order] == 1, money.won_back, 0) - money.offer)
     last_of_its_risk = np.append(risk[order][1:] != risk[order][:-1], True)  # equal risks can't be told apart
-    gains = np.where(last_of_its_risk, gains, -np.inf)
+    gains = np.where(last_of_its_risk & (risk[order] > 0), gains, -np.inf)
     best = int(np.argmax(gains))
     return float(risk[order][best]) if gains[best] > 0 else float("inf")
 

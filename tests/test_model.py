@@ -34,6 +34,11 @@ def test_scores_by_hand():
     assert found["profit_per_1000"] == (50 - 2 * 10) / 4 * 1000
 
 
+def test_nobody_leaves_sends_no_offers_even_if_everybody_leaves():
+    churn = np.ones(10)
+    assert best_cut_off(churn, NobodyLeaves().risk(pl.DataFrame({"churn": churn})), MONEY) == float("inf")
+
+
 def test_nobody_leaves_sends_no_offers():
     table = pl.DataFrame({"churn": [1, 0]})
     found = score(np.array([1, 0]), NobodyLeaves().risk(table), float("inf"), MONEY)
