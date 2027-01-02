@@ -27,7 +27,7 @@ def results(report: dict) -> None:
             pl.col("precision").round(2).alias("Precision"),
             pl.col("recall").round(2).alias("Recall"),
             pl.col("offers_per_1000").round(0).alias("Offers per 1,000"),
-            pl.col("profit_per_1000").round(0).alias("Profit per 1,000 (NTD)"),
+            pl.col("gain_per_1000").round(0).alias("Gain per 1,000 (NTD)"),
         ),
         hide_index=True,
     )
@@ -43,7 +43,7 @@ def reasons(saved: dict, table: pl.DataFrame) -> None:
     offer = cut_off is not None and risk >= cut_off
     left, right = st.columns(2)
     left.metric("Risk of leaving", f"{risk:.1%}")
-    right.metric("Offer?", "yes" if offer else "no", help="An offer is sent when the expected gain is higher than its cost.")
+    right.metric("Offer?", "yes" if offer else "no", help="Yes, if the risk is at least the cut-off that was chosen in December 2016.")
 
     plain = member.drop("risk")
     values, _ = model.reasons(plain)

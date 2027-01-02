@@ -3,8 +3,8 @@
     python -m churn.run --data data/sample
 
 The order copies real life. On 31 January 2017 the company wants to know who leaves in February. Who left in
-January is not known yet, because that takes 30 days to find out. So January is left out, December chooses the
-cut-off, and the three months before December train the models.
+January is not known yet, because that takes 30 days to find out. So January is left out, December only chooses
+the cut-off, and the three months before December train the models.
 """
 
 import argparse
@@ -17,36 +17,37 @@ import numpy as np
 import polars as pl
 
 from churn.model import MODELS, Money, auc_lead, best_cut_off, feature_names, score
-from churn.months import features, month_start, month_table
+from churn.months import ending_memberships, left, month_start, month_table
 
 TRAIN = ("2016-09", "2016-10", "2016-11")
 CHOOSE = "2016-12"
-TEST = ("2017-02", "2017-03")
-NOT_OVER = "2017-03"  # the data ends on 31 March, so only KKBox's own labels tell who left in this month
+TEST = ("2017-02", "2017-03")  # scored with KKBox's own labels
 
 
 def kkbox_labels(labels: pl.DataFrame, month: str) -> pl.DataFrame:
     return labels.filter(pl.col("month") == month_start(month)).select("msno", churn=pl.col("is_churn"))
 
 
-def build_tables(folder: Path) -> tuple[dict[str, pl.DataFrame], dict[str, float]]:
-    payments, members, labels = (pl.read_parquet(folder / f"{name}.parquet") for name in ("payments", "members", "labels"))
-    tables = {month: month_table(payments, members, month_start(month)) for month in (*TRAIN, CHOOSE, TEST[0])}
-    asked = features(payments, members, month_start(NOT_OVER))
-    tables[NOT_OVER] = asked.join(kkbox_labels(labels, NOT_OVER), on="msno").with_columns(month=pl.lit(month_start(NOT_OVER)))
-
-    both = tables[TEST[0]].join(kkbox_labels(labels, TEST[0]), on="msno", suffix="_kkbox")
-    checks = {
-        "members_with_both_labels": both.height,
-        "labels_agree": both.select((pl.col("churn") == pl.col("churn_kkbox")).mean()).item(),
-        "without_label_in_march": asked.height - tables[NOT_OVER].height,
-    }
+def build_tables(folder: Path) -> tuple[dict[str, pl.DataFrame], dict[str, dict]]:
+    """The tables of all months, and how well my choice of members and my labels fit KKBox's."""
+    payments, labels = (pl.read_parquet(folder / f"{name}.parquet") for name in ("payments", "labels"))
+    tables, checks = {}, {}
+    for month in (*TRAIN, CHOOSE):
+        tables[month] = month_table(payments, left(payments, month_start(month)), month_start(month))
+    for month in TEST:
+        theirs = kkbox_labels(labels, month)
+        tables[month] = month_table(payments, theirs, month_start(month))
+        asked = ending_memberships(payments, month_start(month)).height
+        both = tables[month].height
+        checks[month] = {"asked": asked, "without_their_label": asked - both, "only_in_their_list": theirs.height - both}
+    both = tables[TEST[0]].join(left(payments, month_start(TEST[0])), on="msno", suffix="_mine")
+    checks[TEST[0]]["labels_agree"] = both.select((pl.col("churn") == pl.col("churn_mine")).mean()).item()
     return tables, checks
 
 
 def train(tables: dict[str, pl.DataFrame]) -> dict:
     older = pl.concat([tables[month] for month in TRAIN])
-    return {name: kind().fit(older, tables[CHOOSE]) for name, kind in MODELS.items()}
+    return {name: kind().fit(older) for name, kind in MODELS.items()}
 
 
 def evaluate(models: dict, tables: dict[str, pl.DataFrame], money: Money) -> dict:
@@ -77,14 +78,14 @@ def markdown(report: dict) -> str:
         lines += [
             f"{month}: {facts['members']:,} members, {facts['churn']:.1%} left",
             "",
-            "| | AUC | Precision | Recall | Offers per 1,000 members | Profit per 1,000 members |",
+            "| | AUC | Precision | Recall | Offers per 1,000 members | Gain per 1,000 members |",
             "|---|---:|---:|---:|---:|---:|",
         ]
         for name, result in report["models"].items():
             row = result[month]
             lines.append(
                 f"| {name} | {row['auc']:.3f} | {percent(row['precision'])} | {percent(row['recall'])} "
-                f"| {row['offers_per_1000']:.0f} | {row['profit_per_1000']:,.0f} NTD |"
+                f"| {row['offers_per_1000']:.0f} | {row['gain_per_1000']:,.0f} NTD |"
             )
         low, high = report["auc_lead"][month]
         lines += ["", f"AUC lead of XGBoost over logistic regression: {low:+.3f} to {high:+.3f} (95 % interval)", ""]
@@ -101,14 +102,14 @@ def run(folder: Path, money: Money) -> tuple[dict, dict, dict[str, pl.DataFrame]
     other_money = {}
     for works in (0.1, 0.2, 0.3):
         varied = Money(**asdict(money) | {"works": works})
-        other_money[str(works)] = {name: result[TEST[0]]["profit_per_1000"] for name, result in evaluate(models, tables, varied).items()}
+        other_money[str(works)] = {name: result[TEST[0]]["gain_per_1000"] for name, result in evaluate(models, tables, varied).items()}
     report = {
         "months": {month: {"members": table.height, "churn": table["churn"].mean()} for month, table in tables.items()},
         "checks": checks,
         "money": asdict(money),
         "models": evaluate(models, tables, money),
         "auc_lead": lead,
-        "profit_if_offers_work_for": other_money,
+        "gain_if_offers_work_for": other_money,
         "importance": importance(models["XGBoost"], tables[TEST[0]]),
     }
     return report, models, tables
@@ -128,7 +129,10 @@ def main() -> None:
         pickle.dump({"model": models["XGBoost"], "cut_off": report["models"]["XGBoost"]["cut_off"]}, file)
     tables[TEST[0]].write_parquet(options.models / "test_month.parquet")
     print(markdown(report))
-    print(f"KKBox's own labels agree with mine for {report['checks']['labels_agree']:.1%} of the members in {TEST[0]}.")
+    for month, check in report["checks"].items():
+        print(f"{month}: I ask about {check['asked']:,} members. {check['without_their_label']:,} of them have no label from KKBox and are left out.")
+        print(f"         KKBox labelled {check['only_in_their_list']:,} members that I don't ask about.")
+    print(f"My labels, which the training uses, agree with KKBox's for {report['checks'][TEST[0]]['labels_agree']:.1%} in {TEST[0]}.")
 
 
 if __name__ == "__main__":

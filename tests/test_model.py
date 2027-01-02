@@ -20,7 +20,7 @@ def test_the_cut_off_earns_the_most():
     churn, risk = np.array([1, 0, 1, 0, 0, 0, 0, 0, 0]), np.array([0.9, 0.8, 0.7, 0.3, 0.2, 0.2, 0.1, 0.1, 0.1])
     best = best_cut_off(churn, risk, MONEY)
     assert best == 0.7
-    assert max(MONEY.profit(churn, risk >= other) for other in risk) == MONEY.profit(churn, risk >= best) == 70
+    assert max(MONEY.gain(churn, risk >= other) for other in risk) == MONEY.gain(churn, risk >= best) == 70
 
 
 def test_members_with_the_same_risk_are_treated_the_same():
@@ -28,10 +28,15 @@ def test_members_with_the_same_risk_are_treated_the_same():
     assert best_cut_off(churn, risk, MONEY) == float("inf")  # picking only the leaver would be cheating
 
 
+def test_a_month_without_leavers_has_no_recall():
+    found = score(np.array([0, 0]), np.array([0.9, 0.2]), 0.5, MONEY)
+    assert found["recall"] is None and found["gain_per_1000"] == -5000
+
+
 def test_scores_by_hand():
     found = score(np.array([1, 1, 0, 0]), np.array([0.9, 0.2, 0.8, 0.1]), 0.5, MONEY)
     assert (found["precision"], found["recall"], found["offers_per_1000"], found["auc"]) == (0.5, 0.5, 500, 0.75)
-    assert found["profit_per_1000"] == (50 - 2 * 10) / 4 * 1000
+    assert found["gain_per_1000"] == (50 - 2 * 10) / 4 * 1000
 
 
 def test_nobody_leaves_sends_no_offers_even_if_everybody_leaves():
@@ -42,7 +47,7 @@ def test_nobody_leaves_sends_no_offers_even_if_everybody_leaves():
 def test_nobody_leaves_sends_no_offers():
     table = pl.DataFrame({"churn": [1, 0]})
     found = score(np.array([1, 0]), NobodyLeaves().risk(table), float("inf"), MONEY)
-    assert found["precision"] is None and (found["auc"], found["recall"], found["profit_per_1000"]) == (0.5, 0, 0)
+    assert found["precision"] is None and (found["auc"], found["recall"], found["gain_per_1000"]) == (0.5, 0, 0)
 
 
 def test_the_simple_rule():
@@ -69,21 +74,22 @@ def test_the_reasons_add_up_to_the_prediction(models, tables):
     assert 1 / (1 + np.exp(-(values.sum(axis=1) + start))) == pytest.approx(models["XGBoost"].risk(table), abs=1e-5)
 
 
-def test_the_label_and_the_id_are_no_features(tables):
-    assert not {"churn", "msno", "month"} & set(feature_names(tables[0][CHOOSE]))
+def test_the_features_hold_no_label_and_nothing_personal(tables):
+    """Age, gender and city would also come from a file that was written after the test months."""
+    assert not {"churn", "msno", "month", "age", "bd", "gender", "city"} & set(feature_names(tables[0][CHOOSE]))
 
 
 def test_a_new_category_does_not_stop_a_model(models, tables):
-    table = tables[0][TEST[0]].head(5).with_columns(city=pl.lit(999, dtype=pl.Int32))
+    table = tables[0][TEST[0]].head(5).with_columns(payment_method=pl.lit(999, dtype=pl.Int32))
     assert all(len(model.risk(table)) == 5 for model in models.values())
 
 
 def test_the_sample_keeps_the_same_people_in_every_file(raw):
-    def people(name):
-        return set(pl.read_csv(raw / name, columns=["msno"]).filter(in_sample(0.3))["msno"])
+    def people(name, share):
+        return set(pl.read_csv(raw / name, columns=["msno"]).filter(in_sample(share))["msno"])
 
-    assert 0.2 < len(people("members_v3.csv")) / pl.read_csv(raw / "members_v3.csv").height < 0.4
-    assert people("train.csv") <= people("transactions.csv")
+    assert 0.2 < len(people("transactions.csv", 0.3)) / len(people("transactions.csv", 1)) < 0.4
+    assert people("train.csv", 0.3) == people("train.csv", 1) & people("transactions.csv", 0.3)
 
 
 def test_a_missing_file_is_named(tmp_path):
@@ -105,5 +111,5 @@ def test_the_whole_run(sample):
     report, _, _ = run(sample, Money())
     text = markdown(json.loads(json.dumps(report)))
     assert text.count("| XGBoost |") == 2 and "none sent" in text
-    assert report["models"]["Nobody leaves"]["2017-02"]["profit_per_1000"] == 0
-    assert set(report["profit_if_offers_work_for"]) == {"0.1", "0.2", "0.3"}
+    assert report["models"]["Nobody leaves"]["2017-02"]["gain_per_1000"] == 0
+    assert set(report["gain_if_offers_work_for"]) == {"0.1", "0.2", "0.3"}

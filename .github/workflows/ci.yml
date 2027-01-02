@@ -25,4 +25,4 @@ jobs:
         run: |
           python tests/fake_kkbox.py data/fake
           python -m churn.data --raw data/fake --out data/fake_sample --share 1
-          python -m churn.run --data data/fake_sample --report data/fake_sample/results.json
+          python -m churn.run --data data/fake_sample --report data/fake_sample/results.json --models data/fake_models

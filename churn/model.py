@@ -25,7 +25,7 @@ def feature_names(table: pl.DataFrame) -> list[str]:
 class NobodyLeaves:
     """The answer that is right most of the time and helps nobody."""
 
-    def fit(self, train: pl.DataFrame, check: pl.DataFrame) -> "NobodyLeaves":
+    def fit(self, train: pl.DataFrame) -> "NobodyLeaves":
         return self
 
     def risk(self, table: pl.DataFrame) -> np.ndarray:
@@ -35,7 +35,7 @@ class NobodyLeaves:
 class SimpleRule:
     """Who cancelled or doesn't renew automatically will leave. Anyone could do this without a model."""
 
-    def fit(self, train: pl.DataFrame, check: pl.DataFrame) -> "SimpleRule":
+    def fit(self, train: pl.DataFrame) -> "SimpleRule":
         return self
 
     def risk(self, table: pl.DataFrame) -> np.ndarray:
@@ -43,7 +43,7 @@ class SimpleRule:
 
 
 class Logistic:
-    def fit(self, train: pl.DataFrame, check: pl.DataFrame) -> "Logistic":
+    def fit(self, train: pl.DataFrame) -> "Logistic":
         numbers = [name for name in feature_names(train) if name not in CATEGORIES]
         prepare = make_column_transformer(
             (make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler()), numbers),
@@ -58,17 +58,18 @@ class Logistic:
 
 
 class Boosted:
-    """XGBoost. The month after the training months decides when to stop."""
+    """XGBoost. The last training month decides how many trees are enough, then all training months are used."""
 
-    def fit(self, train: pl.DataFrame, check: pl.DataFrame) -> "Boosted":
+    def fit(self, train: pl.DataFrame) -> "Boosted":
         self.levels = {name: sorted(train[name].unique().to_list()) for name in CATEGORIES}
         settings = {
             "objective": "binary:logistic", "eval_metric": "logloss", "tree_method": "hist", "max_depth": 5,
             "learning_rate": 0.05, "min_child_weight": 20, "subsample": 0.8, "colsample_bytree": 0.8, "seed": SEED,
         }  # fmt: skip
-        self.model = xgb.train(
-            settings, self.matrix(train), 2000, evals=[(self.matrix(check), "check")], early_stopping_rounds=50, verbose_eval=False
-        )
+        last = pl.col("month") == train["month"].max()
+        older, newest = self.matrix(train.filter(~last)), self.matrix(train.filter(last))
+        trial = xgb.train(settings, older, 2000, evals=[(newest, "newest")], early_stopping_rounds=50, verbose_eval=False)
+        self.model = xgb.train(settings, self.matrix(train), trial.best_iteration + 1)
         return self
 
     def matrix(self, table: pl.DataFrame) -> xgb.DMatrix:
@@ -85,18 +86,15 @@ class Boosted:
             table.select(columns).to_numpy(), label=label, feature_names=feature_names(table), feature_types=kinds, enable_categorical=True
         )
 
-    def _best(self) -> tuple[int, int]:
-        return 0, self.model.best_iteration + 1
-
     def risk(self, table: pl.DataFrame) -> np.ndarray:
-        return self.model.predict(self.matrix(table), iteration_range=self._best())
+        return self.model.predict(self.matrix(table))
 
     def reasons(self, table: pl.DataFrame) -> tuple[np.ndarray, np.ndarray]:
         """SHAP values: how much each feature moved the log-odds of each member, and the common starting point.
 
         Starting point plus all values is exactly the prediction of the model.
         """
-        values = self.model.predict(self.matrix(table), pred_contribs=True, iteration_range=self._best())
+        values = self.model.predict(self.matrix(table), pred_contribs=True)
         return values[:, :-1], values[:, -1]
 
 
@@ -116,8 +114,8 @@ class Money:
     def won_back(self) -> float:
         return self.works * self.month * self.months
 
-    def profit(self, churn: np.ndarray, chosen: np.ndarray) -> float:
-        """NTD earned by sending offers to the chosen members, compared with sending none."""
+    def gain(self, churn: np.ndarray, chosen: np.ndarray) -> float:
+        """NTD of payments kept, minus the offers, compared with sending none. Other costs are not counted."""
         return float(self.won_back * (churn[chosen] == 1).sum() - self.offer * chosen.sum())
 
 
@@ -139,12 +137,12 @@ def score(churn: np.ndarray, risk: np.ndarray, cut_off: float, money: Money) -> 
     hits = int((churn[chosen] == 1).sum())
     flat = np.all(risk == risk[0])
     return {
-        "auc": 0.5 if flat else float(roc_auc_score(churn, risk)),
-        "average_precision": float(average_precision_score(churn, risk)),
+        "auc": 0.5 if flat or churn.all() or not churn.any() else float(roc_auc_score(churn, risk)),
+        "average_precision": float(average_precision_score(churn, risk)) if churn.any() else None,
         "precision": hits / int(chosen.sum()) if chosen.any() else None,
-        "recall": hits / int(churn.sum()),
+        "recall": hits / int(churn.sum()) if churn.any() else None,
         "offers_per_1000": 1000 * float(chosen.mean()),
-        "profit_per_1000": 1000 * money.profit(churn, chosen) / len(churn),
+        "gain_per_1000": 1000 * money.gain(churn, chosen) / len(churn),
     }
 
 
