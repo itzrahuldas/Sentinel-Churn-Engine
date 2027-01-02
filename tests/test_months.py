@@ -7,7 +7,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from churn.months import HISTORY_DAYS, ending_memberships, features, left, month_start, next_month
-from churn.run import CHOOSE, TRAIN
+from churn.run import CHOOSE, INVENTED_MEMBER, TRAIN
 
 FEBRUARY = date(2017, 2, 1)
 SCHEMA = {
@@ -107,6 +107,15 @@ def test_features_of_one_member():
     row = features(table, FEBRUARY).row(0, named=True)
     assert (row["days_until_end"], row["days_since_last_payment"], row["days_since_first_payment"]) == (1, 2, 62)
     assert (row["payments"], row["cancellations"], row["cancelled"], row["late_renewals"], row["longest_break"]) == (2, 1, 1, 1, 5)
+
+
+def test_the_invented_member_could_exist():
+    """Six payments for 30 days each. Two of them came 5 days late."""
+    days = [date(2016, 8, 5), date(2016, 9, 4), date(2016, 10, 9), date(2016, 11, 13), date(2016, 12, 13), date(2017, 1, 12)]
+    table = payments(*[(day, day + timedelta(days=30)) for day in days]).with_columns(
+        payment_method_id=pl.lit(38, pl.Int32), is_auto_renew=pl.lit(0, pl.Int8)
+    )
+    assert features(table, FEBRUARY).drop("msno").row(0, named=True) == INVENTED_MEMBER
 
 
 def test_a_missing_end_date_changes_nothing():

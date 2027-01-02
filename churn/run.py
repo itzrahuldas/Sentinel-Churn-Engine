@@ -22,6 +22,11 @@ from churn.months import left, month_start, month_table
 TRAIN = ("2016-09", "2016-10", "2016-11")
 CHOOSE = "2016-12"
 TEST = ("2017-02", "2017-03")  # scored with KKBox's own labels
+INVENTED_MEMBER = {
+    "days_until_end": 10, "days_since_last_payment": 20, "days_since_first_payment": 180, "plan_days": 30, "list_price": 149,
+    "paid_price": 149, "discount": 0, "auto_renew": 0, "cancelled": 0, "payment_method": 38, "payments": 6, "cancellations": 0,
+    "total_paid": 894, "auto_renew_share": 0.0, "payment_methods": 1, "late_renewals": 2, "longest_break": 5,
+}  # fmt: skip
 
 
 def kkbox_labels(labels: pl.DataFrame, month: str) -> pl.DataFrame:
@@ -74,16 +79,11 @@ def evaluate(models: dict, tables: dict[str, pl.DataFrame], money: Money) -> dic
 
 def explain_example(model, table: pl.DataFrame) -> dict:
     """The reasons for one invented member, because the data of real ones may not be shown."""
-    member = {
-        "days_until_end": 10, "days_since_last_payment": 20, "days_since_first_payment": 200, "plan_days": 30, "list_price": 149,
-        "paid_price": 149, "discount": 0, "auto_renew": 0, "cancelled": 0, "payment_method": 38, "payments": 6, "cancellations": 0,
-        "total_paid": 894, "auto_renew_share": 0.0, "payment_methods": 1, "late_renewals": 2, "longest_break": 5,
-    }  # fmt: skip
-    row = pl.DataFrame([member]).select(feature_names(table))
+    row = pl.DataFrame([INVENTED_MEMBER]).select(feature_names(table))
     values, start = model.reasons(row)
     reasons = dict(zip(row.columns, values[0].tolist(), strict=True))
     return {
-        "member": member,
+        "member": INVENTED_MEMBER,
         "risk": float(model.risk(row)[0]),
         "start": float(start[0]),
         "reasons": dict(sorted(reasons.items(), key=lambda item: -abs(item[1]))),

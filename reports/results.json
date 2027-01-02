@@ -212,7 +212,7 @@
     "member": {
       "days_until_end": 10,
       "days_since_last_payment": 20,
-      "days_since_first_payment": 200,
+      "days_since_first_payment": 180,
       "plan_days": 30,
       "list_price": 149,
       "paid_price": 149,
@@ -228,26 +228,26 @@
       "late_renewals": 2,
       "longest_break": 5
     },
-    "risk": 0.0968613550066948,
+    "risk": 0.09709792584180832,
     "start": -2.726238250732422,
     "reasons": {
-      "auto_renew": 1.0015132427215576,
-      "payment_method": 0.45633071660995483,
-      "longest_break": -0.2466132640838623,
-      "payments": -0.19994719326496124,
-      "days_since_last_payment": -0.1769944131374359,
-      "paid_price": -0.14098601043224335,
-      "days_since_first_payment": -0.12976577877998352,
-      "list_price": -0.05937531590461731,
-      "auto_renew_share": 0.033634379506111145,
-      "cancelled": -0.03232518956065178,
-      "plan_days": -0.025734739378094673,
-      "total_paid": 0.02314327098429203,
+      "auto_renew": 0.9976875185966492,
+      "payment_method": 0.4502584636211395,
+      "longest_break": -0.2503337264060974,
+      "payments": -0.19825856387615204,
+      "days_since_last_payment": -0.17712773382663727,
+      "paid_price": -0.14077313244342804,
+      "days_since_first_payment": -0.10890031605958939,
+      "list_price": -0.05698229372501373,
+      "auto_renew_share": 0.03514699265360832,
+      "cancelled": -0.03281274810433388,
+      "plan_days": -0.028508799150586128,
+      "total_paid": 0.020059464499354362,
       "payment_methods": 0.01297581847757101,
-      "discount": -0.00799157191067934,
-      "late_renewals": -0.007831200025975704,
-      "cancellations": -0.0037680608220398426,
-      "days_until_end": -0.002622283063828945
+      "days_until_end": -0.008100362494587898,
+      "discount": -0.00796558428555727,
+      "late_renewals": -0.006337112281471491,
+      "cancellations": -0.0036841207183897495
     }
   }
 }
