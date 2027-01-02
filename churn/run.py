@@ -17,7 +17,7 @@ import numpy as np
 import polars as pl
 
 from churn.model import MODELS, Money, auc_lead, best_cut_off, feature_names, score
-from churn.months import ending_memberships, left, month_start, month_table
+from churn.months import left, month_start, month_table
 
 TRAIN = ("2016-09", "2016-10", "2016-11")
 CHOOSE = "2016-12"
@@ -35,13 +35,20 @@ def build_tables(folder: Path) -> tuple[dict[str, pl.DataFrame], dict[str, dict]
     for month in (*TRAIN, CHOOSE):
         tables[month] = month_table(payments, left(payments, month_start(month)), month_start(month))
     for month in TEST:
-        theirs = kkbox_labels(labels, month)
-        tables[month] = month_table(payments, theirs, month_start(month))
-        asked = ending_memberships(payments, month_start(month)).height
-        both = tables[month].height
-        checks[month] = {"asked": asked, "without_their_label": asked - both, "only_in_their_list": theirs.height - both}
-    both = tables[TEST[0]].join(left(payments, month_start(TEST[0])), on="msno", suffix="_mine")
-    checks[TEST[0]]["labels_agree"] = both.select((pl.col("churn") == pl.col("churn_mine")).mean()).item()
+        start, theirs = month_start(month), kkbox_labels(labels, month)
+        by_rule = left(payments, start).rename({"churn": "churn_by_rule"})
+        tables[month] = month_table(payments, theirs, start).join(by_rule, on="msno", validate="1:1")
+        leavers = tables[month].filter(pl.col("churn") == 1)
+        only_theirs = theirs.join(tables[month], on="msno", how="anti")
+        asked = by_rule.height
+        checks[month] = {
+            "asked": asked,
+            "without_their_label": asked - tables[month].height,
+            "only_in_their_list": only_theirs.height,
+            "churn_only_in_their_list": only_theirs["churn"].mean(),
+            "churn_by_rule": tables[month]["churn_by_rule"].mean(),
+            "their_leavers_who_left_by_rule": leavers["churn_by_rule"].mean(),
+        }
     return tables, checks
 
 
@@ -58,7 +65,10 @@ def evaluate(models: dict, tables: dict[str, pl.DataFrame], money: Money) -> dic
         cut_off = best_cut_off(churn[CHOOSE], model.risk(tables[CHOOSE]), money)
         results[name] = {"cut_off": cut_off if np.isfinite(cut_off) else None}
         for month in TEST:
-            results[name][month] = score(churn[month], model.risk(tables[month]), cut_off, money)
+            risk = model.risk(tables[month])
+            by_rule = score(tables[month]["churn_by_rule"].to_numpy(), risk, cut_off, money)
+            results[name][month] = score(churn[month], risk, cut_off, money)
+            results[name][month] |= {"auc_by_rule": by_rule["auc"], "gain_by_rule_per_1000": by_rule["gain_per_1000"]}
     return results
 
 
@@ -107,12 +117,18 @@ def markdown(report: dict) -> str:
             )
         low, high = report["auc_lead"][month]
         lines += ["", f"AUC lead of XGBoost over logistic regression: {low:+.3f} to {high:+.3f} (95 % interval)"]
-        best, rule = report["models"]["XGBoost"][month], report["models"]["Simple rule"][month]
-        lines.append(f"XGBoost expected {best['expected_churn']:.1%} to leave, {facts['churn']:.1%} did.")
-        lines.append(
-            f"With the best cut-off for this month, known only afterwards: XGBoost {best['gain_with_hindsight_per_1000']:,.0f} NTD, "
-            f"simple rule {rule['gain_with_hindsight_per_1000']:,.0f} NTD"
-        )
+        check = report["checks"][month]
+        lines += [
+            f"Left by KKBox's list: {facts['churn']:.1%}. By KKBox's published rule, which the training uses: {check['churn_by_rule']:.1%}. "
+            f"XGBoost expected {report['models']['XGBoost'][month]['expected_churn']:.1%}.",
+            f"Of the members who left by the list, {check['their_leavers_who_left_by_rule']:.0%} also left by the rule.",
+        ]
+        other_gains = {
+            "by the published rule": "gain_by_rule_per_1000",
+            "with the best cut-off, known only afterwards": "gain_with_hindsight_per_1000",
+        }
+        for title, key in other_gains.items():
+            lines.append(f"Gain {title}: " + ", ".join(f"{name} {result[month][key]:,.0f}" for name, result in report["models"].items()))
         lines.append("")
     example = report["example"]
     lines += [f"An invented member: risk {example['risk']:.0%}. The five strongest reasons (SHAP, change of the log-odds):", ""]
@@ -161,8 +177,8 @@ def main() -> None:
     print(markdown(report))
     for month, check in report["checks"].items():
         print(f"{month}: I ask about {check['asked']:,} members. {check['without_their_label']:,} of them have no label from KKBox and are left out.")
-        print(f"         KKBox labelled {check['only_in_their_list']:,} members that I don't ask about.")
-    print(f"My labels, which the training uses, agree with KKBox's for {report['checks'][TEST[0]]['labels_agree']:.1%} in {TEST[0]}.")
+        extra, gone = check["only_in_their_list"], check["churn_only_in_their_list"]
+        print(f"         KKBox labelled {extra:,} members that I don't ask about. {gone:.1%} of them left.")
 
 
 if __name__ == "__main__":

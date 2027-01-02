@@ -144,5 +144,7 @@ def test_the_labels_for_the_cut_off_are_known_on_31_january(frames):
 
 def test_labels_follow_the_invented_truth(tables):
     data, checks = tables
-    assert data["2017-02"].height > 1000 and checks["2017-02"]["labels_agree"] > 0.99
+    both = data["2017-02"]
+    assert both.height > 1000 and (both["churn"] == both["churn_by_rule"]).mean() > 0.99
+    assert checks["2017-02"]["their_leavers_who_left_by_rule"] > 0.95
     assert all(check["asked"] - check["without_their_label"] == data[month].height for month, check in checks.items())

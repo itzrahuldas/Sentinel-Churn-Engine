@@ -30,12 +30,17 @@
       "asked": 88553,
       "without_their_label": 7,
       "only_in_their_list": 11153,
-      "labels_agree": 0.98317258825921
+      "churn_only_in_their_list": 0.12884425715054246,
+      "churn_by_rule": 0.03976464210692747,
+      "their_leavers_who_left_by_rule": 0.7041206030150754
     },
     "2017-03": {
       "asked": 89113,
       "without_their_label": 2438,
-      "only_in_their_list": 10818
+      "only_in_their_list": 10818,
+      "churn_only_in_their_list": 0.2306341283046774,
+      "churn_by_rule": 0.048976059994231325,
+      "their_leavers_who_left_by_rule": 0.5405965863774127
     }
   },
   "money": {
@@ -55,7 +60,9 @@
         "offers_per_1000": 0.0,
         "gain_per_1000": 0.0,
         "gain_with_hindsight_per_1000": 0.0,
-        "expected_churn": 0.0
+        "expected_churn": 0.0,
+        "auc_by_rule": 0.5,
+        "gain_by_rule_per_1000": 0.0
       },
       "2017-03": {
         "auc": 0.5,
@@ -65,7 +72,9 @@
         "offers_per_1000": 0.0,
         "gain_per_1000": 0.0,
         "gain_with_hindsight_per_1000": 0.0,
-        "expected_churn": 0.0
+        "expected_churn": 0.0,
+        "auc_by_rule": 0.5,
+        "gain_by_rule_per_1000": 0.0
       }
     },
     "Simple rule": {
@@ -78,7 +87,9 @@
         "offers_per_1000": 124.38732410272627,
         "gain_per_1000": 1716.4321369683562,
         "gain_with_hindsight_per_1000": 1716.4321369683562,
-        "expected_churn": 0.12438732410272627
+        "expected_churn": 0.12438732410272627,
+        "auc_by_rule": 0.8012480099033639,
+        "gain_by_rule_per_1000": 22.248322905608383
       },
       "2017-03": {
         "auc": 0.7984855725433972,
@@ -88,7 +99,9 @@
         "offers_per_1000": 127.17623305451397,
         "gain_per_1000": 3719.379290452842,
         "gain_with_hindsight_per_1000": 3719.379290452842,
-        "expected_churn": 0.12717623305451398
+        "expected_churn": 0.12717623305451398,
+        "auc_by_rule": 0.8331771741365448,
+        "gain_by_rule_per_1000": 1576.0484568791462
       }
     },
     "Logistic regression": {
@@ -101,7 +114,9 @@
         "offers_per_1000": 44.05619677907528,
         "gain_per_1000": 1852.2801707587016,
         "gain_with_hindsight_per_1000": 2227.343979400538,
-        "expected_churn": 0.03611854029528752
+        "expected_churn": 0.03611854029528752,
+        "auc_by_rule": 0.8551304897961332,
+        "gain_by_rule_per_1000": 1181.8760870056246
       },
       "2017-03": {
         "auc": 0.8313352089398496,
@@ -111,7 +126,9 @@
         "offers_per_1000": 44.96106143640034,
         "gain_per_1000": 2865.725987885781,
         "gain_with_hindsight_per_1000": 3892.8826074415933,
-        "expected_churn": 0.03620917346596581
+        "expected_churn": 0.03620917346596581,
+        "auc_by_rule": 0.8757336324342444,
+        "gain_by_rule_per_1000": 1710.5139890395162
       }
     },
     "XGBoost": {
@@ -124,7 +141,9 @@
         "offers_per_1000": 54.988367628125495,
         "gain_per_1000": 2230.786257990197,
         "gain_with_hindsight_per_1000": 2387.9429900842506,
-        "expected_churn": 0.035229649394750595
+        "expected_churn": 0.035229649394750595,
+        "auc_by_rule": 0.8690509607537287,
+        "gain_by_rule_per_1000": 1481.6298872902223
       },
       "2017-03": {
         "auc": 0.8422599640053718,
@@ -134,7 +153,9 @@
         "offers_per_1000": 54.21401788289588,
         "gain_per_1000": 3273.3129506778196,
         "gain_with_hindsight_per_1000": 3853.32333429478,
-        "expected_churn": 0.036096733063459396
+        "expected_churn": 0.036096733063459396,
+        "auc_by_rule": 0.8883440337784553,
+        "gain_by_rule_per_1000": 2080.9691375829248
       }
     }
   },

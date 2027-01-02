@@ -27,8 +27,17 @@ Which members of a music streaming service will leave next month, and who should
 What I take from this:
 
 - **XGBoost sorts members best.** Its lead over logistic regression is small, but unlikely to be chance: 0.003 to 0.011 in February and 0.008 to 0.014 in March (95 % intervals).
-- **In money, it doesn't always win.** In March, a simple rule would have earned more: send an offer to everyone who cancelled or doesn't renew automatically.
-- **Why:** the model's risks were too low. It expected 3.6 % to leave in March, and 7.2 % did. So the cut-off from December left out many members who were worth an offer. Even with the best cut-off for March, which nobody can know in advance, XGBoost would have earned only 3,853 NTD against 3,719.
+- **In money, it wins in February, but not in March.** There, a simple rule would have earned more: send an offer to everyone who cancelled or doesn't renew automatically.
+- **Why: two ways to count leavers.** I train with labels made by KKBox's published rule, because the older months have no others. KKBox's own list, which the test uses, counts more people as leavers. In March the list says 7.2 %, the published rule 4.9 %, and the model expected 3.6 %. So the cut-off is too strict for that list. I don't know why the list differs from the rule.
+- **The winner depends on the count.** Measured by the published rule, XGBoost earns the most in both months:
+
+| Gain per 1,000 members, by the published rule | February | March |
+|---|---:|---:|
+| Simple rule | 22 NTD | 1,576 NTD |
+| Logistic regression | 1,182 NTD | 1,711 NTD |
+| XGBoost | 1,482 NTD | 2,081 NTD |
+
+- **A better cut-off would not change much in March.** With the best one, which nobody can know in advance, logistic regression would have earned 3,893 NTD by KKBox's list, XGBoost 3,853 and the simple rule 3,719.
 - **What I would try next:** send offers to a fixed share of the members instead of everyone above a fixed risk. That needs a new test month, because I have already seen these two.
 
 ## The question
@@ -124,8 +133,8 @@ ruff check .
 ## Limits
 
 - The data is from 2015 to 2017 and from one service.
-- KKBox's list of labels doesn't fit my choice of members exactly. In February it holds 11,153 more members from the sample. Most of them have a membership that, going by the payments, ends in another month. I don't know why they are on the list, and the test says nothing about them. In March it is 10,818, and 2,438 members that I ask about have no label.
-- For training I make the labels myself, with KKBox's rule. In February they agree with KKBox's labels for 98.3 % of the members.
+- The labels for training are not the same as the labels for the test. Of the members who left by KKBox's list, only 70 % also left by its published rule in February, and 54 % in March. The data ends on 31 March, so the rule can't see every late renewal of that month.
+- KKBox's list holds members that I don't ask about: 11,153 in February and 10,818 in March. Most of them had already paid again shortly before the month began. They leave more often (12.9 % and 23.1 %), and the test doesn't show how the models do on them. In March, 2,438 members that I ask about have no label.
 - The listening logs (most of the 9 GB) are not used. They would probably help.
 - The gain depends on my assumptions. No offer was ever sent, so nobody knows how many members it would really keep.
 - SHAP values explain the model. They don't say why a person leaves.

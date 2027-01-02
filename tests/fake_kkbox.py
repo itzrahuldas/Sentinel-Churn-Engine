@@ -38,7 +38,7 @@ def life_of_a_member(chance: random.Random, name: str) -> tuple[list[list], dict
             payments.append([name, method, 30, price, 0, 1, number(cancelled), number(end), 1])
         for month, first, last in (("2017-02", date(2017, 2, 1), date(2017, 2, 28)), ("2017-03", date(2017, 3, 1), LAST_DAY)):
             if first <= end <= last:
-                left[month] = int(leaves)
+                left.setdefault(month, int(leaves))  # the membership that ends first in the month counts
         if leaves and chance.random() < 0.6:
             break
         day = end + timedelta(days=chance.randint(35, 120) if leaves else 0 if auto else chance.randint(0, 9))

@@ -77,7 +77,8 @@ def test_the_reasons_add_up_to_the_prediction(models, tables):
 
 def test_the_features_hold_no_label_and_nothing_personal(tables):
     """Age, gender and city would also come from a file that was written after the test months."""
-    assert not {"churn", "msno", "month", "age", "bd", "gender", "city"} & set(feature_names(tables[0][CHOOSE]))
+    hidden = {"churn", "churn_by_rule", "msno", "month", "age", "bd", "gender", "city"}
+    assert not any(hidden & set(feature_names(table)) for table in tables[0].values())
 
 
 def test_a_new_category_does_not_stop_a_model(models, tables):
@@ -128,3 +129,6 @@ def test_the_readme_shows_the_saved_results():
     assert len(rows) == 12 and not [row for row in rows if row not in readme]
     for month in TEST:
         assert f"{report['months'][month]['members']:,} members, {report['months'][month]['churn']:.1%} left" in readme
+    for name in ("Simple rule", "Logistic regression", "XGBoost"):
+        gains = [f"{report['models'][name][month]['gain_by_rule_per_1000']:,.0f} NTD" for month in TEST]
+        assert f"| {name} | {gains[0]} | {gains[1]} |" in readme

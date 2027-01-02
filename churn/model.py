@@ -14,7 +14,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from churn.months import CATEGORIES
 
-NOT_FEATURES = ("msno", "month", "churn")
+NOT_FEATURES = ("msno", "month", "churn", "churn_by_rule")
 SEED = 7
 
 
