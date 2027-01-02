@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from churn.data import in_sample, unpack
-from churn.model import Money, NobodyLeaves, SimpleRule, best_cut_off, feature_names, score
+from churn.model import Money, NobodyLeaves, SimpleRule, best_cut_off, feature_names, leavers_found, score
 from churn.run import CHOOSE, TEST, TRAIN, markdown, run, train
 
 MONEY = Money(offer=10, works=0.5, month=10, months=10)  # a leaver who is won back brings 50, so an offer pays off from 20 % risk
@@ -32,6 +32,10 @@ def test_members_with_the_same_risk_are_treated_the_same():
 def test_a_month_without_leavers_has_no_recall():
     found = score(np.array([0, 0]), np.array([0.9, 0.2]), 0.5, MONEY)
     assert found["recall"] is None and found["gain_per_1000"] == -5000
+
+
+def test_leavers_found_with_a_fixed_number_of_offers():
+    assert leavers_found(np.array([1, 0, 1, 1]), np.array([0.1, 0.9, 0.8, 0.3]), 3) == 2
 
 
 def test_scores_by_hand():
@@ -112,9 +116,13 @@ def test_packed_files_are_unpacked(raw, tmp_path):
 def test_the_whole_run(sample):
     report, _, _ = run(sample, Money())
     text = markdown(json.loads(json.dumps(report)))
-    assert text.count("| XGBoost |") == 2 and "none sent" in text
+    assert text.count("| XGBoost |") == 3 and "none sent" in text
     assert report["models"]["Nobody leaves"]["2017-02"]["gain_per_1000"] == 0
     assert set(report["gain_if_offers_work_for"]) == {"0.1", "0.2", "0.3"}
+    for month, found in report["same_number_of_offers"].items():
+        rule, people = report["models"]["Simple rule"][month], report["months"][month]
+        assert found["offers"] == round(rule["offers_per_1000"] * people["members"] / 1000)
+        assert found["Simple rule"] == round(rule["recall"] * people["churn"] * people["members"])
     for result in report["models"].values():
         assert all(result[month]["gain_with_hindsight_per_1000"] >= result[month]["gain_per_1000"] for month in TEST)
     example = report["example"]
@@ -126,7 +134,23 @@ def test_the_readme_shows_the_saved_results():
     readme = (root / "README.md").read_text(encoding="utf-8")
     report = json.loads((root / "reports" / "results.json").read_text(encoding="utf-8"))
     rows = [line for line in markdown(report).splitlines() if line.startswith("|")]
-    assert len(rows) == 12 and not [row for row in rows if row not in readme]
+    assert len(rows) == 17 and not [row for row in rows if row not in readme]
+    start = readme.split("\n## ")[0]
+    assert "\n".join(rows[:5]) in start and "assets/app.png" in start
+    gains = {month: {name: result[month]["gain_per_1000"] for name, result in report["models"].items()} for month in TEST}
+    assert [max(gain, key=gain.get) for gain in gains.values()] == ["XGBoost", "Simple rule"]
+    assert "In February XGBoost would have earned the most, in March the simple rule." in start
+    left = {month: f"{report['months'][month]['churn']:.1%}" for month in TEST}
+    expected = {month: f"{report['models']['XGBoost'][month]['expected_churn']:.1%}" for month in TEST}
+    assert f"It expected {expected['2017-03']} to leave in March, and {left['2017-03']} left" in start
+    assert f"In February the gap was smaller: {expected['2017-02']} against {left['2017-02']}" in start
+    assert f"By that rule, {report['checks']['2017-03']['churn_by_rule']:.1%} left in March" in start
+    assert f"a risk of {report['example']['risk']:.1%}" in start
+    for month in TEST:
+        found = report["same_number_of_offers"][month]
+        assert f"| {found['offers']:,} | {found['Simple rule']:,} | {found['Logistic regression']:,} | {found['XGBoost']:,} |" in readme
+    hindsight = [f"{report['models'][name]['2017-03']['gain_with_hindsight_per_1000']:,.0f}" for name in ("Logistic regression", "XGBoost")]
+    assert f"{hindsight[0]} and {hindsight[1]} NTD" in readme
     for month in TEST:
         assert f"{report['months'][month]['members']:,} members, {report['months'][month]['churn']:.1%} left" in readme
     for name in ("Simple rule", "Logistic regression", "XGBoost"):

@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from churn.model import MODELS, Money, auc_lead, best_cut_off, feature_names, score
+from churn.model import MODELS, Money, auc_lead, best_cut_off, feature_names, leavers_found, score
 from churn.months import left, month_start, month_table
 
 TRAIN = ("2016-09", "2016-10", "2016-11")
@@ -96,11 +96,21 @@ def importance(model, table: pl.DataFrame) -> dict[str, float]:
     return dict(sorted(sizes.items(), key=lambda item: -item[1]))
 
 
+def overview(report: dict) -> list[str]:
+    """Both test months in one short table."""
+    lines = ["| | AUC, February | AUC, March | Gain, February | Gain, March |", "|---|---:|---:|---:|---:|"]
+    for name in ("Simple rule", "Logistic regression", "XGBoost"):
+        first, second = (report["models"][name][month] for month in TEST)
+        gains = f"{first['gain_per_1000']:,.0f} NTD | {second['gain_per_1000']:,.0f} NTD"
+        lines.append(f"| {name} | {first['auc']:.3f} | {second['auc']:.3f} | {gains} |")
+    return lines
+
+
 def markdown(report: dict) -> str:
     def percent(value: float | None) -> str:
         return "none sent" if value is None else f"{value:.0%}"
 
-    lines = []
+    lines = [*overview(report), ""]
     for month in TEST:
         facts = report["months"][month]
         lines += [
@@ -117,6 +127,10 @@ def markdown(report: dict) -> str:
             )
         low, high = report["auc_lead"][month]
         lines += ["", f"AUC lead of XGBoost over logistic regression: {low:+.3f} to {high:+.3f} (95 % interval)"]
+        found = report["same_number_of_offers"][month]
+        lines.append(f"If all send {found['offers']:,} offers, like the simple rule, they find these leavers: " + ", ".join(
+            f"{name} {found[name]:,}" for name in ("Simple rule", "Logistic regression", "XGBoost")
+        ))  # fmt: skip
         check = report["checks"][month]
         lines += [
             f"Left by KKBox's list: {facts['churn']:.1%}. By KKBox's published rule, which the training uses: {check['churn_by_rule']:.1%}. "
@@ -140,10 +154,13 @@ def markdown(report: dict) -> str:
 def run(folder: Path, money: Money) -> tuple[dict, dict, dict[str, pl.DataFrame]]:
     tables, checks = build_tables(folder)
     models = train(tables)
-    lead = {}
+    lead, found = {}, {}
     for month in TEST:
         churn = tables[month]["churn"].to_numpy()
-        lead[month] = auc_lead(churn, models["XGBoost"].risk(tables[month]), models["Logistic regression"].risk(tables[month]))
+        risks = {name: models[name].risk(tables[month]) for name in ("Simple rule", "Logistic regression", "XGBoost")}
+        lead[month] = auc_lead(churn, risks["XGBoost"], risks["Logistic regression"])
+        offers = int(risks["Simple rule"].sum())  # its risk is 1 for everyone who gets an offer, and 0 for all others
+        found[month] = {"offers": offers} | {name: leavers_found(churn, risk, offers) for name, risk in risks.items()}
     other_money = {}
     for works in (0.1, 0.2, 0.3):
         varied = Money(**asdict(money) | {"works": works})
@@ -154,6 +171,7 @@ def run(folder: Path, money: Money) -> tuple[dict, dict, dict[str, pl.DataFrame]
         "money": asdict(money),
         "models": evaluate(models, tables, money),
         "auc_lead": lead,
+        "same_number_of_offers": found,
         "gain_if_offers_work_for": other_money,
         "importance": importance(models["XGBoost"], tables[TEST[0]]),
         "example": explain_example(models["XGBoost"], tables[TEST[0]]),

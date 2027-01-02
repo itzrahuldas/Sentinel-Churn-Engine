@@ -148,6 +148,11 @@ def score(churn: np.ndarray, risk: np.ndarray, cut_off: float, money: Money) -> 
     }
 
 
+def leavers_found(churn: np.ndarray, risk: np.ndarray, offers: int) -> int:
+    """How many leavers are among the members with the highest risk, if this many get an offer."""
+    return int(churn[np.argsort(-risk, kind="stable")[:offers]].sum())
+
+
 def auc_lead(churn: np.ndarray, better: np.ndarray, other: np.ndarray, rounds: int = 200) -> tuple[float, float]:
     """95 % interval of the AUC difference, from drawing the members again and again."""
     chance = np.random.default_rng(SEED)

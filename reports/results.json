@@ -169,6 +169,20 @@
       0.014025223324134162
     ]
   },
+  "same_number_of_offers": {
+    "2017-02": {
+      "offers": 11014,
+      "Simple rule": 3314,
+      "Logistic regression": 3357,
+      "XGBoost": 3347
+    },
+    "2017-03": {
+      "offers": 11023,
+      "Simple rule": 4269,
+      "Logistic regression": 4270,
+      "XGBoost": 4224
+    }
+  },
   "gain_if_offers_work_for": {
     "0.1": {
       "Nobody leaves": 0.0,
