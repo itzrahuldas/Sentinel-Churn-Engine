@@ -1,0 +1,232 @@
+{
+  "months": {
+    "2016-09": {
+      "members": 84907,
+      "churn": 0.06192657849176157
+    },
+    "2016-10": {
+      "members": 84152,
+      "churn": 0.03781252970814716
+    },
+    "2016-11": {
+      "members": 89845,
+      "churn": 0.0910902109188046
+    },
+    "2016-12": {
+      "members": 89025,
+      "churn": 0.08228025835439483
+    },
+    "2017-02": {
+      "members": 88546,
+      "churn": 0.0561854855103562
+    },
+    "2017-03": {
+      "members": 86675,
+      "churn": 0.07232766080184598
+    }
+  },
+  "checks": {
+    "2017-02": {
+      "asked": 88553,
+      "without_their_label": 7,
+      "only_in_their_list": 11153,
+      "labels_agree": 0.98317258825921
+    },
+    "2017-03": {
+      "asked": 89113,
+      "without_their_label": 2438,
+      "only_in_their_list": 10818
+    }
+  },
+  "money": {
+    "offer": 40,
+    "works": 0.2,
+    "month": 149,
+    "months": 6
+  },
+  "models": {
+    "Nobody leaves": {
+      "cut_off": null,
+      "2017-02": {
+        "auc": 0.5,
+        "average_precision": 0.0561854855103562,
+        "precision": null,
+        "recall": 0.0,
+        "offers_per_1000": 0.0,
+        "gain_per_1000": 0.0,
+        "gain_with_hindsight_per_1000": 0.0,
+        "expected_churn": 0.0
+      },
+      "2017-03": {
+        "auc": 0.5,
+        "average_precision": 0.07232766080184598,
+        "precision": null,
+        "recall": 0.0,
+        "offers_per_1000": 0.0,
+        "gain_per_1000": 0.0,
+        "gain_with_hindsight_per_1000": 0.0,
+        "expected_churn": 0.0
+      }
+    },
+    "Simple rule": {
+      "cut_off": 1.0,
+      "2017-02": {
+        "auc": 0.7869967143154959,
+        "average_precision": 0.21919051482288465,
+        "precision": 0.3008897766479027,
+        "recall": 0.6661306532663317,
+        "offers_per_1000": 124.38732410272627,
+        "gain_per_1000": 1716.4321369683562,
+        "gain_with_hindsight_per_1000": 1716.4321369683562,
+        "expected_churn": 0.12438732410272627
+      },
+      "2017-03": {
+        "auc": 0.7984855725433972,
+        "average_precision": 0.28680148442411924,
+        "precision": 0.3872811394357253,
+        "recall": 0.680969851650981,
+        "offers_per_1000": 127.17623305451397,
+        "gain_per_1000": 3719.379290452842,
+        "gain_with_hindsight_per_1000": 3719.379290452842,
+        "expected_churn": 0.12717623305451398
+      }
+    },
+    "Logistic regression": {
+      "cut_off": 0.23410056511177685,
+      "2017-02": {
+        "auc": 0.8286955015351494,
+        "average_precision": 0.3421206075613833,
+        "precision": 0.4588567034093822,
+        "recall": 0.3597989949748744,
+        "offers_per_1000": 44.05619677907528,
+        "gain_per_1000": 1852.2801707587016,
+        "gain_with_hindsight_per_1000": 2227.343979400538,
+        "expected_churn": 0.03611854029528752
+      },
+      "2017-03": {
+        "auc": 0.8313352089398496,
+        "average_precision": 0.4418689119991391,
+        "precision": 0.5801898896587119,
+        "recall": 0.36066358270856597,
+        "offers_per_1000": 44.96106143640034,
+        "gain_per_1000": 2865.725987885781,
+        "gain_with_hindsight_per_1000": 3892.8826074415933,
+        "expected_churn": 0.03620917346596581
+      }
+    },
+    "XGBoost": {
+      "cut_off": 0.21304315328598022,
+      "2017-02": {
+        "auc": 0.8360638782814528,
+        "average_precision": 0.38030514635504226,
+        "precision": 0.4506058738960772,
+        "recall": 0.4410050251256281,
+        "offers_per_1000": 54.988367628125495,
+        "gain_per_1000": 2230.786257990197,
+        "gain_with_hindsight_per_1000": 2387.9429900842506,
+        "expected_churn": 0.035229649394750595
+      },
+      "2017-03": {
+        "auc": 0.8422599640053718,
+        "average_precision": 0.4498166593834433,
+        "precision": 0.5613960417110023,
+        "recall": 0.420800765672356,
+        "offers_per_1000": 54.21401788289588,
+        "gain_per_1000": 3273.3129506778196,
+        "gain_with_hindsight_per_1000": 3853.32333429478,
+        "expected_churn": 0.036096733063459396
+      }
+    }
+  },
+  "auc_lead": {
+    "2017-02": [
+      0.003347092213525382,
+      0.011016073390490922
+    ],
+    "2017-03": [
+      0.007612388280657476,
+      0.014025223324134162
+    ]
+  },
+  "gain_if_offers_work_for": {
+    "0.1": {
+      "Nobody leaves": 0.0,
+      "Simple rule": 0.0,
+      "Logistic regression": 33.10595622614236,
+      "XGBoost": 85.66168996905563
+    },
+    "0.2": {
+      "Nobody leaves": 0.0,
+      "Simple rule": 1716.4321369683562,
+      "Logistic regression": 1852.2801707587016,
+      "XGBoost": 2230.786257990197
+    },
+    "0.3": {
+      "Nobody leaves": 0.0,
+      "Simple rule": 5062.394687507058,
+      "Logistic regression": 4734.592189370496,
+      "XGBoost": 5010.936688275021
+    }
+  },
+  "importance": {
+    "payment_method": 0.8805574178695679,
+    "auto_renew": 0.7990491986274719,
+    "list_price": 0.24907922744750977,
+    "days_since_last_payment": 0.24371987581253052,
+    "payments": 0.1826453059911728,
+    "total_paid": 0.16483265161514282,
+    "longest_break": 0.16100262105464935,
+    "auto_renew_share": 0.1234946995973587,
+    "cancelled": 0.090988889336586,
+    "paid_price": 0.07989521324634552,
+    "days_since_first_payment": 0.06751563400030136,
+    "days_until_end": 0.06179827079176903,
+    "discount": 0.02895360440015793,
+    "plan_days": 0.017586419358849525,
+    "payment_methods": 0.016186758875846863,
+    "late_renewals": 0.01423698104918003,
+    "cancellations": 0.0052815699018538
+  },
+  "example": {
+    "member": {
+      "days_until_end": 10,
+      "days_since_last_payment": 20,
+      "days_since_first_payment": 200,
+      "plan_days": 30,
+      "list_price": 149,
+      "paid_price": 149,
+      "discount": 0,
+      "auto_renew": 0,
+      "cancelled": 0,
+      "payment_method": 38,
+      "payments": 6,
+      "cancellations": 0,
+      "total_paid": 894,
+      "auto_renew_share": 0.0,
+      "payment_methods": 1,
+      "late_renewals": 2,
+      "longest_break": 5
+    },
+    "risk": 0.0968613550066948,
+    "start": -2.726238250732422,
+    "reasons": {
+      "auto_renew": 1.0015132427215576,
+      "payment_method": 0.45633071660995483,
+      "longest_break": -0.2466132640838623,
+      "payments": -0.19994719326496124,
+      "days_since_last_payment": -0.1769944131374359,
+      "paid_price": -0.14098601043224335,
+      "days_since_first_payment": -0.12976577877998352,
+      "list_price": -0.05937531590461731,
+      "auto_renew_share": 0.033634379506111145,
+      "cancelled": -0.03232518956065178,
+      "plan_days": -0.025734739378094673,
+      "total_paid": 0.02314327098429203,
+      "payment_methods": 0.01297581847757101,
+      "discount": -0.00799157191067934,
+      "late_renewals": -0.007831200025975704,
+      "cancellations": -0.0037680608220398426,
+      "days_until_end": -0.002622283063828945
+    }
+  }
+}

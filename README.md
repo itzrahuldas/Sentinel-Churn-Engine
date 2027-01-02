@@ -1,95 +1,132 @@
-# 🛡️ Sentinel: Autonomous Customer Retention Engine
+# Sentinel-Churn-Engine
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.28%2B-red)
-![License](https://img.shields.io/badge/License-MIT-green)
+[![CI](https://github.com/itzrahuldas/Sentinel-Churn-Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/itzrahuldas/Sentinel-Churn-Engine/actions/workflows/ci.yml)
 
-Sentinel is a machine learning system designed to predict customer churn in real-time. It features an automated ETL pipeline, robust feature engineering, XGBoost training, and an interactive Streamlit dashboard for executive insights and individual customer risk scoring.
+Which members of a music streaming service will leave next month, and who should get an offer to stay? Trained and tested on real payments of [KKBox](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge).
 
-**Status:** the model is being rebuilt on real data. Until then the setup steps below do not run: the install step fails, and the training script and model files are not in this repository.
+**February 2017:** 88,546 members, 5.6% left
 
-## 🏗️ Architecture
+| | AUC | Precision | Recall | Offers per 1,000 members | Gain per 1,000 members |
+|---|---:|---:|---:|---:|---:|
+| Nobody leaves | 0.500 | none sent | 0% | 0 | 0 NTD |
+| Simple rule | 0.787 | 30% | 67% | 124 | 1,716 NTD |
+| Logistic regression | 0.829 | 46% | 36% | 44 | 1,852 NTD |
+| XGBoost | 0.836 | 45% | 44% | 55 | 2,231 NTD |
 
-The system follows a modular architecture designed for scalability and maintainability.
+**March 2017:** 86,675 members, 7.2% left
 
-```mermaid
-graph TD
-    A["Raw Data - SQLite"] -->|Extraction| B["Polars ETL Pipeline"]
-    B -->|Cleaning & Engineering| C["Feature Store"]
-    C -->|Training| D["XGBoost Classifier"]
-    D -->|Experiment Tracking| E["MLflow"]
-    D -->|Artifacts| F["Model Registry"]
-    C -->|Inference| G["Streamlit Dashboard"]
-    F --> G
-    G -->|Interactive UI| H["End User"]
+| | AUC | Precision | Recall | Offers per 1,000 members | Gain per 1,000 members |
+|---|---:|---:|---:|---:|---:|
+| Nobody leaves | 0.500 | none sent | 0% | 0 | 0 NTD |
+| Simple rule | 0.798 | 39% | 68% | 127 | 3,719 NTD |
+| Logistic regression | 0.831 | 58% | 36% | 45 | 2,866 NTD |
+| XGBoost | 0.842 | 56% | 42% | 54 | 3,273 NTD |
+
+"Gain" is an estimate [under my assumptions](#where-the-cut-off-comes-from). `python -m churn.run` prints the numbers on this page and saves all of them in [`reports/results.json`](reports/results.json). They come from a random 10 % of KKBox's members.
+
+What I take from this:
+
+- **XGBoost sorts members best.** Its lead over logistic regression is small, but unlikely to be chance: 0.003 to 0.011 in February and 0.008 to 0.014 in March (95 % intervals).
+- **In money, it doesn't always win.** In March, a simple rule would have earned more: send an offer to everyone who cancelled or doesn't renew automatically.
+- **Why:** the model's risks were too low. It expected 3.6 % to leave in March, and 7.2 % did. So the cut-off from December left out many members who were worth an offer. Even with the best cut-off for March, which nobody can know in advance, XGBoost would have earned only 3,853 NTD against 3,719.
+- **What I would try next:** send offers to a fixed share of the members instead of everyone above a fixed risk. That needs a new test month, because I have already seen these two.
+
+## The question
+
+It is the last day of a month. The company knows whose membership ends in the coming month. An offer can keep some of the leavers, but it costs money for everyone who gets one. So the model doesn't only have to sort people by risk. It also has to say where to stop.
+
+**Who left:** a member has left when 30 days pass after the end of the membership without a new payment. That is KKBox's own rule. A cancellation alone doesn't count, because many people cancel to change their plan.
+
+## How the test copies real life
+
+| Months | Used for |
+|---|---|
+| September, October, November 2016 | training |
+| December 2016 | choosing the cut-off, nothing else |
+| January 2017 | nothing. On 31 January nobody can know yet who left in January, because that takes 30 days |
+| February, March 2017 | the test, with the labels that KKBox made |
+
+- **Nothing from the future.** Every feature uses only payments from before the month. A test removes all later payments and checks that no feature changes.
+- **No personal data.** KKBox also offers age, gender and city. I don't use them: that file was written months after the test, and an offer shouldn't depend on someone's age or gender.
+- **One cut-off.** It is chosen once, in December, and used unchanged in both test months.
+
+## Where the cut-off comes from
+
+An offer goes to everyone above the cut-off that earned the most in December, under these assumptions. They are mine, because KKBox doesn't publish such numbers:
+
+- An offer costs 40 NTD (New Taiwan dollars) for everyone who gets one.
+- It keeps 1 of 5 leavers.
+- A member who stays pays 149 NTD a month for 6 more months.
+
+So an offer pays off from a risk of about 22 % (40 / (0.2 × 149 × 6)). "Gain" means payments kept minus the cost of the offers. Music licences and other costs are not counted. The answer depends on them: if an offer keeps 3 of 10 leavers, the simple rule also earns the most in February (5,062 against 5,011 NTD). If it keeps only 1 of 10, offers are hardly worth sending (86 NTD at best). Other numbers need another cut-off. They are in the class `Money` in `churn/model.py`.
+
+## Why does the model say that?
+
+The app shows the reasons for single members as SHAP values. They say how much each fact moved the risk. This member is invented, because I may not show the data of real ones: a 30-day plan without automatic renewal, twice renewed a little late. Risk: 10 %.
+
+| Fact | Effect on the risk (log-odds) |
+|---|---:|
+| doesn't renew automatically | +1.00 |
+| payment method 38 | +0.46 |
+| longest break so far: 5 days | -0.25 |
+| 6 payments so far | -0.20 |
+| last payment 20 days ago | -0.18 |
+
+## Run it
+
+You need Python 3.11 or newer.
+
+```
+git clone https://github.com/itzrahuldas/Sentinel-Churn-Engine.git
+cd Sentinel-Churn-Engine
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-## 🚀 Features
+On macOS or Linux use `source .venv/bin/activate`.
 
-- **Automated ETL**: Consumes raw data from SQLite, handles missing values, and generates features like `tenure` and `total_charges`.
-- **Advanced Modeling**: Utilizes XGBoost with `ColumnTransformer` pipelines for handling categorical and numerical data.
-- **Experiment Tracking**: Integrated MLflow logging for metrics and hyperparameters.
-- **Interactive Dashboard**:
-  - **Executive Overview**: High-level KPIs and churn distribution charts.
-  - **Customer Inspector**: Real-time "what-if" analysis and risk scoring.
-- **DevOps Ready**: Dockerized application with CI/CD workflows and Makefile automation.
+**Without the real data:** this writes invented members in the same format and runs everything on them. The numbers mean nothing, but you can see how it works.
 
-## 🛠️ Setup & Installation
-
-### Prerequisites
-
-- Python 3.9+
-- Docker (Optional)
-
-### Quick Start (Local)
-
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/itzrahuldas/Sentinel-Churn-Engine.git
-   cd Sentinel-Churn-Engine
-   ```
-
-2. **Install Dependencies**
-   ```bash
-   make setup
-   ```
-
-3. **Train the Model**
-   ```bash
-   make train
-   ```
-
-   This generates the artifacts in `src/models/saved/`.
-
-4. **Launch the Dashboard**
-   ```bash
-   make app
-   ```
-
-   Access the app at `http://localhost:8501`.
-
-### Docker Run
-
-To run the application in a container:
-
-```bash
-docker build -t sentinel-engine .
-docker run -p 8501:8501 sentinel-engine
+```
+python tests/fake_kkbox.py data/fake
+python -m churn.data --raw data/fake --out data/fake_sample --share 1
+python -m churn.run --data data/fake_sample --report data/fake_sample/results.json --models data/fake_models
 ```
 
-## 📂 Project Structure
+**With the real data:** accept the rules on the [data page](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data) and put these four files into `data/raw`: `train.csv.7z`, `train_v2.csv.7z`, `transactions.csv.7z` and `transactions_v2.csv.7z`.
 
-```text
-Sentinel-Churn-Engine/
-├── data/               # Raw and processed data
-├── src/
-│   ├── ingestion/      # Data loading and mocking
-│   ├── processing/     # Cleaning and feature engineering
-│   ├── models/         # Training scripts
-│   └── dashboard/      # Streamlit app
-├── tests/              # Unit tests
-├── Makefile            # Automation scripts
-├── Dockerfile
-├── README.md
-└── .gitignore
 ```
+python -m churn.data --share 0.1
+python -m churn.run
+streamlit run app.py
+```
+
+The first command keeps the same 10 % of the members in every file. The second trains, tests and writes `reports/results.json`. The app shows the results and the reasons for single members.
+
+**Tests:**
+
+```
+pip install -r requirements-dev.txt
+pytest
+ruff check .
+```
+
+## What is in the repo
+
+- `churn/data.py`: reads the KKBox files and draws the sample
+- `churn/months.py`: who is asked about, who left, and what was known at the time
+- `churn/model.py`: the four models, the cut-off and the scores
+- `churn/run.py`: training, test and report
+- `app.py`: the app
+- `tests/`: tests, and the invented data
+
+## Limits
+
+- The data is from 2015 to 2017 and from one service.
+- KKBox's list of labels doesn't fit my choice of members exactly. In February it holds 11,153 more members from the sample. Most of them have a membership that, going by the payments, ends in another month. I don't know why they are on the list, and the test says nothing about them. In March it is 10,818, and 2,438 members that I ask about have no label.
+- For training I make the labels myself, with KKBox's rule. In February they agree with KKBox's labels for 98.3 % of the members.
+- The listening logs (most of the 9 GB) are not used. They would probably help.
+- The gain depends on my assumptions. No offer was ever sent, so nobody knows how many members it would really keep.
+- SHAP values explain the model. They don't say why a person leaves.
+- KKBox's data may not be passed on. So the repo holds neither the data nor the trained model.

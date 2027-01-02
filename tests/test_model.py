@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -113,3 +114,17 @@ def test_the_whole_run(sample):
     assert text.count("| XGBoost |") == 2 and "none sent" in text
     assert report["models"]["Nobody leaves"]["2017-02"]["gain_per_1000"] == 0
     assert set(report["gain_if_offers_work_for"]) == {"0.1", "0.2", "0.3"}
+    for result in report["models"].values():
+        assert all(result[month]["gain_with_hindsight_per_1000"] >= result[month]["gain_per_1000"] for month in TEST)
+    example = report["example"]
+    assert 1 / (1 + np.exp(-(example["start"] + sum(example["reasons"].values())))) == pytest.approx(example["risk"], abs=1e-5)
+
+
+def test_the_readme_shows_the_saved_results():
+    root = Path(__file__).parents[1]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    report = json.loads((root / "reports" / "results.json").read_text(encoding="utf-8"))
+    rows = [line for line in markdown(report).splitlines() if line.startswith("|")]
+    assert len(rows) == 12 and not [row for row in rows if row not in readme]
+    for month in TEST:
+        assert f"{report['months'][month]['members']:,} members, {report['months'][month]['churn']:.1%} left" in readme
