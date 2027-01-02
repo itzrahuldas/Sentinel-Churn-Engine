@@ -22,7 +22,7 @@ def sample(raw, tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def frames(sample):
-    return [pl.read_parquet(sample / f"{name}.parquet") for name in ("payments", "members", "labels")]
+    return [pl.read_parquet(sample / f"{name}.parquet") for name in ("payments", "labels")]
 
 
 @pytest.fixture(scope="session")

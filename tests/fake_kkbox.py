@@ -48,10 +48,12 @@ def life_of_a_member(chance: random.Random, name: str) -> tuple[list[list], dict
 def write(folder: Path, members: int = 3000, seed: int = 1) -> None:
     chance = random.Random(seed)
     folder.mkdir(parents=True, exist_ok=True)
-    old, new, people, labels = [], [], [], {"2017-02": [], "2017-03": []}
+    old, new, labels = [], [], {"2017-02": [], "2017-03": []}
     for _ in range(members):
         name = b64encode(chance.randbytes(32)).decode()
         payments, left = life_of_a_member(chance, name)
+        if chance.random() < 0.01:  # the real file has such end dates too
+            payments[chance.randrange(len(payments))][7] = "19700101"
         for row in payments:
             if row[6] <= number(OLD_FILE_ENDS):
                 old.append(row)
@@ -59,13 +61,9 @@ def write(folder: Path, members: int = 3000, seed: int = 1) -> None:
                 new.append(row)
         for month, value in left.items():
             labels[month].append([name, value])
-        if chance.random() < 0.9:  # the real file doesn't know every member either
-            people.append([name, chance.randint(1, 22), chance.choice([0, 0, 25, 31, 47, 1030, -40]), chance.choice(["", "male", "female"]),
-                           chance.choice([3, 4, 7, 9]), payments[0][6]])  # fmt: skip
     files = {
         "transactions.csv": (PAYMENT, old),
         "transactions_v2.csv": (PAYMENT, new),
-        "members_v3.csv": (["msno", "city", "bd", "gender", "registered_via", "registration_init_time"], people),
         "train.csv": (["msno", "is_churn"], labels["2017-02"]),
         "train_v2.csv": (["msno", "is_churn"], labels["2017-03"]),
     }

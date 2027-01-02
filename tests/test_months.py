@@ -6,16 +6,14 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from churn.months import ending_memberships, features, left, month_start, next_month
+from churn.months import HISTORY_DAYS, ending_memberships, features, left, month_start, next_month
+from churn.run import CHOOSE, TRAIN
 
 FEBRUARY = date(2017, 2, 1)
 SCHEMA = {
     "msno": pl.String, "payment_method_id": pl.Int32, "payment_plan_days": pl.Int32, "plan_list_price": pl.Int32,
     "actual_amount_paid": pl.Int32, "is_auto_renew": pl.Int8, "transaction_date": pl.Date, "membership_expire_date": pl.Date, "is_cancel": pl.Int8,
 }  # fmt: skip
-MEMBERS = pl.DataFrame(
-    {"msno": ["a"], "city": [5], "bd": [2015], "gender": ["male"], "registered_via": [7], "registration_init_time": [date(2016, 2, 1)]}
-)
 
 
 def payments(*rows, name="a"):
@@ -68,6 +66,31 @@ def test_what_happens_after_a_renewal_does_not_matter():
     assert churn((date(2017, 2, 10), date(2017, 3, 10)), (date(2017, 2, 20), date(2017, 2, 21), 1)) == [0]
 
 
+def test_any_payment_that_is_no_cancellation_is_a_renewal():
+    """KKBox's script doesn't look at the new end date, and in the real data some are missing."""
+    assert churn((date(2017, 2, 3), date(2017, 2, 10))) == [0]
+    assert churn((date(2017, 2, 3), None)) == [0]
+
+
+def test_a_cancellation_never_moves_the_end_to_a_later_day():
+    late = (date(2017, 3, 1), date(2017, 3, 1), 1)
+    assert churn(late, (date(2017, 3, 20), date(2017, 4, 20))) == [1]  # 38 days after the end, 19 after the cancellation
+
+
+def test_changing_the_plan_is_no_cancellation():
+    """The old plan is cancelled and a new one starts on the same day."""
+    old = payments((date(2016, 12, 20), date(2017, 1, 19)), (date(2017, 1, 10), date(2017, 1, 10), 1))
+    new = payments((date(2017, 1, 10), date(2017, 2, 9))).with_columns(payment_plan_days=pl.lit(31, dtype=pl.Int32))
+    table = pl.concat([old, new])
+    assert ending_memberships(table, FEBRUARY)["ends"].to_list() == [date(2017, 2, 9)]
+    assert features(table, FEBRUARY)["cancelled"].to_list() == [0]
+
+
+def test_cancelling_the_plan_that_was_just_paid_counts():
+    table = payments((date(2017, 1, 31), date(2017, 2, 1), 1), (date(2017, 1, 31), date(2017, 3, 2)))
+    assert ending_memberships(table, FEBRUARY)["ends"].to_list() == [date(2017, 2, 1)]
+
+
 def test_kkbox_second_example():
     """From the description of the data: cancelled on 15 March, a new plan on 1 April. This member did not leave."""
     rows = [(date(2017, 1, 1), date(2017, 2, 28)), (date(2017, 2, 25), date(2017, 3, 30)),
@@ -81,27 +104,45 @@ def test_features_of_one_member():
         (date(2017, 1, 5), date(2017, 2, 4)),
         (date(2017, 1, 30), date(2017, 2, 2), 1),
     )
-    row = features(table, MEMBERS, FEBRUARY).row(0, named=True)
+    row = features(table, FEBRUARY).row(0, named=True)
     assert (row["days_until_end"], row["days_since_last_payment"], row["days_since_first_payment"]) == (1, 2, 62)
     assert (row["payments"], row["cancellations"], row["cancelled"], row["late_renewals"], row["longest_break"]) == (2, 1, 1, 1, 5)
-    assert row["age"] is None and row["days_since_registration"] == 366 and row["city"] == 5
 
 
-def test_a_member_without_personal_data_is_kept():
-    row = features(payments((date(2017, 1, 10), date(2017, 2, 10)), name="b"), MEMBERS, FEBRUARY).row(0, named=True)
-    assert (row["gender"], row["city"], row["age"]) == ("unknown", -1, None)
+def test_a_missing_end_date_changes_nothing():
+    """1970 in the real file means unknown. It must not look like a break of 47 years, and the member must stay in."""
+    unknown = [(date(2016, 12, 31), None), (date(2017, 1, 6), None)]
+    table = payments((date(2016, 12, 1), date(2016, 12, 31)), unknown[0], (date(2017, 1, 5), date(2017, 2, 4)), unknown[1])
+    row = features(table, FEBRUARY).row(0, named=True)
+    assert (row["longest_break"], row["late_renewals"], row["days_until_end"]) == (5, 1, 3)
+
+
+def test_only_600_days_are_looked_at():
+    """Otherwise the later months would hold longer histories than any member had in training."""
+    table = payments((date(2015, 1, 5), date(2015, 2, 5)), (date(2017, 1, 5), date(2017, 2, 4)))
+    assert features(table, FEBRUARY)["days_since_first_payment"].to_list() == [27]
+    assert FEBRUARY - timedelta(days=HISTORY_DAYS) > month_start(TRAIN[0]) - timedelta(days=HISTORY_DAYS) >= date(2015, 1, 1)
 
 
 @pytest.mark.parametrize("month", ["2016-12", "2017-02"])
 def test_the_future_changes_no_feature(frames, month):
     """The most important test here. Without it, a model can look perfect and be useless."""
-    everything, members, _ = frames
+    everything, _ = frames
     start = month_start(month)
     known = everything.filter(pl.col("transaction_date") < start)
     assert known.height < everything.height
-    assert_frame_equal(features(everything, members, start), features(known, members, start))
+    assert_frame_equal(features(everything, start), features(known, start))
+
+
+def test_the_labels_for_the_cut_off_are_known_on_31_january(frames):
+    """The cut-off is chosen on that day, so no label of December may depend on a payment from February or later."""
+    everything, _ = frames
+    start = month_start(CHOOSE)
+    known = everything.filter(pl.col("transaction_date") < FEBRUARY)
+    assert_frame_equal(left(everything, start).sort("msno"), left(known, start).sort("msno"))
 
 
 def test_labels_follow_the_invented_truth(tables):
-    _, checks = tables
-    assert checks["members_with_both_labels"] > 500 and checks["labels_agree"] > 0.98
+    data, checks = tables
+    assert data["2017-02"].height > 1000 and checks["2017-02"]["labels_agree"] > 0.99
+    assert all(check["asked"] - check["without_their_label"] == data[month].height for month, check in checks.items())
